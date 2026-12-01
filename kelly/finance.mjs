@@ -1,4 +1,4 @@
-import {calculateKelly,requiredWinProbability} from './kelly.mjs?v=20261127-4';
+import {calculateKelly,requiredWinProbability} from './kelly.mjs?v=20261201-1';
 
 export function inputDecimal(value){return String(value).trim()!==''&&Number.isFinite(Number(value))?String(Number(Number(value).toFixed(1))):value;}
 
@@ -30,7 +30,7 @@ export function validateSnapshot(value) {
 }
 
 export function installFinance(api) {
-  if(new URLSearchParams(location.search).get('mode')!=='finance'||window.parent===window)return;
+  const embedded=new URLSearchParams(location.search).get('mode')==='finance'&&window.parent!==window;
   const $=id=>document.getElementById(id);
   let parentOrigin=null,inputMode='rates',inverse=false,records=[],lockedTarget=null,exactProbability=null,lockedPrices=null;
   const bar=document.createElement('div');bar.className='finance-toolbar';bar.hidden=true;
@@ -125,7 +125,7 @@ export function installFinance(api) {
     }catch(error){status(error.message);}
   });
   window.addEventListener('message',event=>{
-    if(event.source!==window.parent||!/^http:\/\/(127\.0\.0\.1|localhost):8765$/.test(event.origin)||event.data?.version!==1)return;
+    if(!embedded||event.source!==window.parent||!/^http:\/\/(127\.0\.0\.1|localhost):8765$/.test(event.origin)||event.data?.version!==1)return;
     if(event.data.type==='kelly:prices'){
       const d=event.data;if(![d.current,d.profit,d.loss].every(Number.isFinite)||!(d.loss>=0&&d.loss<d.current&&d.current<d.profit)||typeof d.symbol!=='string'||! /^[A-Z][A-Z0-9.-]{0,11}$/.test(d.symbol))return;
       inverse=false;for(const key of ['current','profit','loss'])$(key).value=String(d[key]);setMode('prices');$('calculation-title').value=d.symbol;status($('save-button').disabled?'반올림한 가격을 확인하세요.':'차트 가격을 불러왔습니다.');return;
@@ -134,6 +134,8 @@ export function installFinance(api) {
       parentOrigin=event.origin;records=event.data.records;bar.hidden=aside.hidden=false;document.body.classList.add('finance-mode');render();status(event.data.saved?'저장했습니다.':'');api.update();
     }else if(event.data.type==='kelly:error'){parentOrigin=event.origin;bar.hidden=aside.hidden=false;document.body.classList.add('finance-mode');status(event.data.message||'저장하지 못했습니다.');}
   });
+  if(!embedded){bar.hidden=false;document.body.classList.add('finance-mode','public-calculator');}
+  api.persistRates=()=>inputMode==='rates';
   setMode('prices');
-  window.parent.postMessage({type:'kelly:ready',version:1},'*');
+  if(embedded)window.parent.postMessage({type:'kelly:ready',version:1},'*');
 }

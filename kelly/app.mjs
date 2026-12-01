@@ -1,5 +1,5 @@
-import {calculateKelly,requiredWinProbability} from './kelly.mjs?v=20261127-4';
-import {installFinance,inputDecimal} from './finance.mjs?v=20261127-4';
+import {calculateKelly,requiredWinProbability} from './kelly.mjs?v=20261201-1';
+import {installFinance,inputDecimal} from './finance.mjs?v=20261201-1';
 const $ = id => document.getElementById(id);
 const fields = ['p','a','b'];
 let model, mode='geometric';
@@ -24,7 +24,7 @@ function update(reset=true) {
     if(fixedTarget!=null){$('f').max=Math.max(Number($('f').max),fixedTarget*100);$('f').value=fixedTarget*100;}
     else if(reset) $('f').value=Math.min(model.kelly*100,Number($('f').max));
     for(const id of fields){if(document.activeElement!==$(id))$(id).value=String(Number(Number($(id).value).toFixed(1)));const slider=$(id+'-slider');slider.value=$(id).value;}
-    try {if(new URLSearchParams(location.search).get('mode')!=='finance')localStorage.setItem('kelly-inputs-v2',JSON.stringify(Object.fromEntries(fields.map(id=>[id,$(id).value]))));} catch {}
+    try {if(finance.persistRates?.()!==false&&new URLSearchParams(location.search).get('mode')!=='finance')localStorage.setItem('kelly-inputs-v2',JSON.stringify(Object.fromEntries(fields.map(id=>[id,$(id).value]))));} catch {}
     draw();finance.afterUpdate?.(true);
   } catch(error) {$('error').textContent=error.message;$('error').hidden=false;$('results').hidden=true;$('f').disabled=true;$('invert').disabled=true;model=null;finance.afterUpdate?.(false);}
 }
