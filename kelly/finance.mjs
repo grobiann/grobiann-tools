@@ -1,4 +1,4 @@
-import {calculateKelly,requiredWinProbability} from './kelly.mjs?v=20261201-1';
+import {calculateKelly,requiredWinProbability} from './kelly.mjs?v=20261205-1';
 
 export function inputDecimal(value){return String(value).trim()!==''&&Number.isFinite(Number(value))?String(Number(Number(value).toFixed(1))):value;}
 
@@ -12,7 +12,7 @@ export function priceReturns(current, profit, loss, inverse=false) {
   const values=[current,profit,loss];
   if(values.some(v=>String(v).trim()==='' || !Number.isFinite(Number(v))))throw Error('가격 세 가지를 모두 입력하세요.');
   const [c,w,l]=values.map(Number);
-  if(c<=0 || w<0 || l<0 || (inverse ? w>=c || l<=c : w<=c || l>=c))throw Error('이익 시 가격 > 현재가격 > 손실 시 가격 ≥ 0으로 입력하세요.');
+  if(c<=0 || w<0 || l<0 || (inverse ? w>=c || l<=c : w<=c || l>=c))throw Error('상승 시 가격 > 현재가격 > 하락 시 가격 ≥ 0으로 입력하세요.');
   const a=inverse?(c-w)/c:(w-c)/c,b=inverse?(l-c)/c:(c-l)/c;
   if(!Number.isFinite(a)||a<=0||b<=0)throw Error('가격 차이를 확인하세요.');
   return {a,b};
@@ -37,16 +37,17 @@ export function installFinance(api) {
   bar.innerHTML='<div class="tabs" role="group" aria-label="입력 방식"><button id="prices-mode" aria-pressed="true">가격 입력</button><button id="rates-mode" aria-pressed="false">수익률 입력</button></div>';
   document.querySelector('.calculator').prepend(bar);
   const inverseButton=document.createElement('button');inverseButton.type='button';inverseButton.textContent='인버스';inverseButton.id='inverse-prices';inverseButton.setAttribute('aria-pressed','false');$('invert').after(inverseButton);
-  inverseButton.addEventListener('click',()=>{const probability=api.probability?.()??Number($('p').value)/100;releaseLock();inverse=!inverse;const previous=$('profit').value;$('profit').value=$('loss').value;$('loss').value=previous;$('p').value=String(Number(((1-probability)*100).toFixed(1)));inverseButton.setAttribute('aria-pressed',String(inverse));api.update();});
+  inverseButton.addEventListener('click',()=>{const probability=api.probability?.()??Number($('p').value)/100;releaseLock();inverse=!inverse;$('p').value=String(Number(((1-probability)*100).toFixed(1)));inverseButton.setAttribute('aria-pressed',String(inverse));api.update();});
   const prices=document.createElement('div');prices.className='inputs price-inputs';prices.hidden=true;
-  prices.innerHTML='<label for="current">현재가격<div class="field"><input id="current" type="number" min="0" step="0.1" value="100"></div></label><label for="profit">이익 시 가격<div class="field"><input id="profit" aria-label="이익 시 가격" aria-describedby="profit-rate" type="number" min="0" step="0.1" value="120"><span id="profit-rate" class="price-rate profit-rate"></span></div></label><label for="loss">손실 시 가격<div class="field"><input id="loss" aria-label="손실 시 가격" aria-describedby="loss-rate" type="number" min="0" step="0.1" value="80"><span id="loss-rate" class="price-rate loss-rate"></span></div></label>';
+  prices.innerHTML='<label for="current">현재가격<div class="field"><input id="current" type="number" min="0" step="0.1" value="100"></div></label><label for="profit">상승 시 가격<div class="field"><input id="profit" aria-label="상승 시 가격" aria-describedby="profit-rate" type="number" min="0" step="0.1" value="120"><span id="profit-rate" class="price-rate profit-rate"></span></div></label><label for="loss">하락 시 가격<div class="field"><input id="loss" aria-label="하락 시 가격" aria-describedby="loss-rate" type="number" min="0" step="0.1" value="80"><span id="loss-rate" class="price-rate loss-rate"></span></div></label>';
   document.querySelector('.inspect').before(prices);
   for(const id of ['current','profit','loss']){
     const label=$(id).closest('label'),control=document.createElement('div');control.className='price-control';
     label.before(control);control.append(label);
     const slider=document.createElement('input');slider.type='range';slider.id=id+'-slider';slider.min=id==='loss'?'0':'0.5';slider.max='240';slider.step='0.5';slider.value=$(id).value;
-    slider.setAttribute('aria-label',({current:'현재가격',profit:'이익 시 가격',loss:'손실 시 가격'})[id]+' 슬라이더');control.append(slider);
+    slider.setAttribute('aria-label',({current:'현재가격',profit:'상승 시 가격',loss:'하락 시 가격'})[id]+' 슬라이더');control.append(slider);
   }
+  prices.append($('profit').closest('.price-control'));
   const lock=document.createElement('label');lock.className='target-lock';lock.hidden=true;
   lock.innerHTML='<input id="lock-target" type="checkbox">목표 투자비중 고정';document.querySelector('.inspect').append(lock);
   function releaseLock(){lockedTarget=null;lockedPrices=null;exactProbability=null;$('lock-target').checked=false;$('p').disabled=$('p-slider').disabled=false;}
@@ -73,21 +74,22 @@ export function installFinance(api) {
       if(Number($(id).value)!==Number(inputDecimal($(id).value))||/\.\d{2}/.test($(id).value))$(id).value=inputDecimal($(id).value);
       const slider=$(id+'-slider'),value=Number($(id).value);
       if(id==='current'){
-        const lower=$(inverse?'profit':'loss').value,upper=$(inverse?'loss':'profit').value;
+        const lower=$('loss').value,upper=$('profit').value;
         const valid=lower.trim()!==''&&upper.trim()!==''&&Number.isFinite(Number(lower))&&Number.isFinite(Number(upper))&&Number(lower)>=0&&Number(upper)>Number(lower);
         slider.disabled=!valid;
         if(valid){slider.min=lower;slider.max=upper;}
       }else if(Number.isFinite(value)&&value>Number(slider.max))slider.max=String(Math.ceil(value*2));
       slider.value=$(id).value;
     }
-    const rates=priceReturns($('current').value,$('profit').value,$('loss').value,inverse);
+    const rates=priceReturns($('current').value,$(inverse?'loss':'profit').value,$(inverse?'profit':'loss').value,inverse);
     if(lockedTarget!==null){
       const key=['current','profit','loss'].map(id=>$(id).value).join('|');
-      if(key!==lockedPrices){exactProbability=winProbabilityForPrices(lockedTarget,$('current').value,$('profit').value,$('loss').value,inverse);lockedPrices=key;}
+      if(key!==lockedPrices){exactProbability=winProbabilityForPrices(lockedTarget,$('current').value,$(inverse?'loss':'profit').value,$(inverse?'profit':'loss').value,inverse);lockedPrices=key;}
       $('p').value=String(Number((exactProbability*100).toFixed(1)));
     }
     $('a').value=String(rates.a*100);$('b').value=String(rates.b*100);
-    $('profit-rate').textContent=`+${api.percent(rates.a)}`;$('loss-rate').textContent=`−${api.percent(rates.b)}`;
+    $('profit-rate').textContent=`${inverse?'−':'+'}${api.percent(inverse?rates.b:rates.a)}`;$('loss-rate').textContent=`${inverse?'+':'−'}${api.percent(inverse?rates.a:rates.b)}`;
+    $('profit-rate').className='price-rate '+(inverse?'loss-rate':'profit-rate');$('loss-rate').className='price-rate '+(inverse?'profit-rate':'loss-rate');
   };
   api.afterUpdate=valid=>{inverseButton.disabled=!valid;$('save-button').disabled=!valid; if(!valid){$('profit-rate').textContent='';$('loss-rate').textContent='';}};
   api.probability=()=>lockedTarget!==null?exactProbability:null;
@@ -108,7 +110,7 @@ export function installFinance(api) {
       const date=document.createElement('time');date.textContent=new Date(record.createdAt).toLocaleString('ko-KR');
       button.append(title,detail,date);
       button.addEventListener('click',()=>{
-        try{const {snapshot}=validateSnapshot(record.snapshot);inverse=snapshot.inverse===true;for(const key of ['p','a','b','current','profit','loss'])$(key).value=snapshot[key];api.setChartMode(snapshot.chartMode);setMode(snapshot.inputMode);$('calculation-title').value=record.title;status('불러왔습니다.');}catch(error){status(error.message);}
+        try{const {snapshot}=validateSnapshot(record.snapshot);inverse=snapshot.inverse===true;for(const key of ['p','a','b','current','profit','loss'])$(key).value=snapshot[key];if(inverse&&snapshot.inputMode==='prices'){const up=$('loss').value;$('loss').value=$('profit').value;$('profit').value=up;}api.setChartMode(snapshot.chartMode);setMode(snapshot.inputMode);$('calculation-title').value=record.title;status('불러왔습니다.');}catch(error){status(error.message);}
       });list.append(button);
     }
   }
@@ -118,6 +120,7 @@ export function installFinance(api) {
     try{
       const title=$('calculation-title').value.trim();if(!title)throw Error('제목을 입력하세요.');
       api.update();const raw={inputMode,...(inputMode==='prices'&&inverse?{inverse:true}:{}),chartMode:api.chartMode(),...Object.fromEntries(['p','a','b','current','profit','loss'].map(k=>[k,$(k).value]))};
+      if(inputMode==='prices'&&inverse){const up=raw.profit;raw.profit=raw.loss;raw.loss=up;}
       if(lockedTarget!==null)raw.p=String(exactProbability*100);
       const {snapshot,model}=validateSnapshot(raw);
       window.parent.postMessage({type:'kelly:save',version:1,title,snapshot,result:{kelly:Number.isFinite(model.kelly)?model.kelly:null,edge:model.edge}},parentOrigin);

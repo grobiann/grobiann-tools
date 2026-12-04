@@ -1,5 +1,5 @@
-import {calculateKelly,requiredWinProbability} from './kelly.mjs?v=20261201-1';
-import {installFinance,inputDecimal} from './finance.mjs?v=20261201-1';
+import {calculateKelly,requiredWinProbability} from './kelly.mjs?v=20261205-1';
+import {installFinance,inputDecimal} from './finance.mjs?v=20261205-1';
 const $ = id => document.getElementById(id);
 const fields = ['p','a','b'];
 let model, mode='geometric';
@@ -35,7 +35,7 @@ function draw(){
 
   const geo=mode==='geometric';
   $('chart-title').textContent=`투자비중에 따른 ${geo?'기하 성장률':'산술적 기댓값'}`;
-  const limit=model.maxFraction;
+  const limit=geo?Number($('f').max)/100:model.maxFraction;
   const optimum=Math.min(model.kelly,limit);
   const points=Array.from({length:401},(_,i)=>({f:i/400*limit,y:fn(i/400*limit)}));
   points.push({f:optimum,y:fn(optimum)});points.sort((a,b)=>a.f-b.f);
@@ -46,14 +46,14 @@ function draw(){
   const min=Math.floor(low/tick)*tick,max=Math.max(min+tick,Math.ceil(high/tick)*tick);
   const mobile=matchMedia('(max-width:650px)').matches;
   const W=mobile?390:800,H=mobile?260:350,L=mobile?56:76,R=22,T=12,B=30;
-  const x=f=>L+f/limit*(W-L-R), y=v=>T+(max-v)/(max-min)*(H-T-B);
+  const x=f=>L+f/(limit||1)*(W-L-R), y=v=>T+(max-v)/(max-min)*(H-T-B);
   let out=`<desc id="chart-desc">투자비중 0~${percent(limit)}에 따른 ${geo?'기하 성장률':'산술적 기댓값'}. 켈리 최적 비중 ${$('kelly').textContent}.</desc>`;
   for(let t=min;t<=max+tick/10;t+=tick) {out+=`<line x1="${L}" y1="${y(t)}" x2="${W-R}" y2="${y(t)}" stroke="#e5ece7"/><text x="${L-10}" y="${y(t)+5}" text-anchor="end" fill="#6b7e71" font-size="13">${percent(t)}</text>`;}
   for(let i=0;i<=4;i++){const f=limit*i/4;out+=`<line x1="${x(f)}" y1="${T}" x2="${x(f)}" y2="${H-B}" stroke="#e5ece7"/><text x="${x(f)}" y="${H-15}" text-anchor="middle" fill="#6b7e71" font-size="13">${percent(f)}</text>`;}
   out+=`<line x1="${L}" y1="${y(0)}" x2="${W-R}" y2="${y(0)}" stroke="#9aaba0" stroke-width="1.3"/>`;
   const d=points.map((p,i)=>`${i?'L':'M'}${x(p.f).toFixed(2)},${y(p.y).toFixed(2)}`).join(' ');
   out+=`<path d="${d} L${x(limit)},${y(0)} L${x(0)},${y(0)} Z" fill="#16965f" fill-opacity=".05"/><path d="${d}" fill="none" stroke="#16965f" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`;
-  if(Number.isFinite(model.kelly))out+=`<line x1="${x(optimum)}" y1="${T}" x2="${x(optimum)}" y2="${H-B}" stroke="#4285ec" stroke-dasharray="6 5" stroke-width="1.5"/><circle cx="${x(optimum)}" cy="${y(fn(optimum))}" r="6" fill="#4285ec" stroke="white" stroke-width="2"/>`;
+  if(Number.isFinite(model.kelly)&&model.kelly<=limit)out+=`<line x1="${x(optimum)}" y1="${T}" x2="${x(optimum)}" y2="${H-B}" stroke="#4285ec" stroke-dasharray="6 5" stroke-width="1.5"/><circle cx="${x(optimum)}" cy="${y(fn(optimum))}" r="6" fill="#4285ec" stroke="white" stroke-width="2"/>`;
   $('chart').setAttribute('viewBox',`0 0 ${W} ${H}`);$('chart').innerHTML=out;
 }
 for(const id of fields){
